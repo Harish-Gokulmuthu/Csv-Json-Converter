@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CSV to JSON Converter</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}" />
+  <script src="{{ url_for('static', filename='js/theme.js') }}" defer></script>
+
+  <style>
+    /* Flash message style (bottom-right) */
+    .flash-message {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      padding: 1rem 1.5rem;
+      border-radius: 10px;
+      font-weight: 500;
+      box-shadow: 0 4px 16px var(--shadow);
+      backdrop-filter: blur(10px);
+      background: var(--card-bg);
+      border-left: 5px solid;
+      z-index: 1000;
+      opacity: 0;
+      transform: translateY(20px);
+      transition: opacity 0.4s ease, transform 0.4s ease;
+    }
+
+    .flash-message.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .flash-message.success {
+      border-color: #28a745;
+      color: #28a745;
+    }
+
+    .flash-message.error {
+      border-color: #dc3545;
+      color: #dc3545;
+    }
+
+    .flash-message.info {
+      border-color: #17a2b8;
+      color: #17a2b8;
+    }
+  </style>
+</head>
+
+<body>
+  {% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+    <ul class="flashes" style="display:none;">
+      {% for category, message in messages %}
+        <li class="{{ category }}">{{ message }}</li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+  {% endwith %}
+
+  <div class="theme-toggle">
+    <button id="toggle-theme" title="Toggle theme">🌙</button>
+  </div>
+
+  <div class="upload-card">
+    <h1>📁 CSV to JSON Converter</h1>
+    <p class="subtitle">Upload your CSV file (max 5MB) to get started</p>
+
+    <form action="{{ url_for('main.upload_file') }}" method="POST" enctype="multipart/form-data" class="upload-form">
+      <label class="file-input" for="fileUpload">
+        <input type="file" name="file" id="fileUpload" accept=".csv" required />
+        <span id="fileLabel">Click or drag & drop your CSV file here</span>
+      </label>
+      <button type="submit" class="upload-btn"><b>CONVERT</b></button>
+    </form>
+  </div>
+
+  <div id="flash" class="flash-message success">🚀 File received successfully!</div>
+
+  <script>
+  const fileUpload = document.getElementById("fileUpload");
+  const fileLabel = document.getElementById("fileLabel");
+  const flash = document.getElementById("flash");
+
+  // Show selected filename and confirmation message instantly
+  fileUpload.addEventListener("change", () => {
+    if (fileUpload.files.length > 0) {
+      const fileName = fileUpload.files[0].name;
+      fileLabel.textContent = `${fileName} 📄 ${fileName}`;
+
+      // Show success message instantly
+      flash.classList.add("show");
+      flash.textContent = "🚀 File received successfully!";
+
+      // Hide automatically after 4 seconds
+      setTimeout(() => flash.classList.remove("show"), 4000);
+    } else {
+      fileLabel.textContent = "Click or drag & drop your CSV file here";
+    }
+  });
+
+  // Optional drag & drop behavior
+  const fileBox = document.querySelector(".file-input");
+  fileBox.addEventListener("dragover", (e) => {
+    e.preventDefault();
+    fileBox.classList.add("drag-over");
+  });
+  fileBox.addEventListener("dragleave", () => fileBox.classList.remove("drag-over"));
+  fileBox.addEventListener("drop", (e) => {
+    e.preventDefault();
+    fileBox.classList.remove("drag-over");
+    const files = e.dataTransfer.files;
+    if (files.length > 0) {
+      fileUpload.files = files;
+      fileLabel.textContent = `${files[0].name} 📄`;
+      flash.classList.add("show");
+      flash.textContent = "🚀 File received successfully!";
+      setTimeout(() => flash.classList.remove("show"), 4000);
+    }
+  });
+
+  // 🟢 Show converting → converted → download sequence
+  {% if download_link %}
+setTimeout(() => {
+
+    // ✅ Remove any leftover old boxes first
+    document.querySelectorAll(".conversion-progress-box").forEach(el => el.remove());
+
+    // ✅ Create new box
+    const box = document.createElement("div");
+    box.className = "conversion-progress-box";
+    box.innerHTML = `
+        <div class="progress-title">⏳ Converting...</div>
+        <div class="progress-track">
+            <div id="progress-fill"></div>
+        </div>
+    `;
+    document.body.appendChild(box);
+
+    const fill = document.getElementById("progress-fill");
+    let percent = 0;
+
+    const timer = setInterval(() => {
+        percent += 8;
+        fill.style.width = percent + "%";
+
+        if (percent >= 100) {
+            clearInterval(timer);
+
+            // ✅ Show success
+            box.innerHTML = `
+                <div class="flash-message success show" style="position:static; box-shadow:none; border:none;">
+                    ✅ Successfully converted! Download starting...
+                    <br/>
+                    <a href="{{ download_link }}" 
+                       style="color:#007bff; text-decoration:underline; font-weight:500;">
+                       💾 Click here if your download doesn’t start automatically
+                    </a>
+                </div>
+            `;
+
+            // Auto download
+            setTimeout(() => {
+                window.location.href = "{{ download_link }}";
+            }, 700);
+
+            // ✅ Clean fade-out THEN remove using event listener
+            setTimeout(() => {
+                box.classList.add("fade-out");
+
+                // Remove after transition ends
+                box.addEventListener("transitionend", () => {
+                    box.remove();   // ✅ FULL removal — no ghost box
+                });
+            }, 6000);
+        }
+    }, 120);
+
+}, 400);
+{% endif %}
+
+  </script>
+</body>
+</html>
